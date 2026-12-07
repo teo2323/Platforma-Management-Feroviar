@@ -63,7 +63,6 @@
   </tr>
 </table>
 
-> The app's interface is in Romanian, built for Romanian rail passengers. The screenshots are real output from a local run, including the AI text.
 
 ---
 
