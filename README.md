@@ -215,7 +215,3 @@ ollama.model=llama3.2
 <a href="https://github.com/teo2323/Platforma-Management-Feroviar/graphs/contributors">
   <img src="https://contrib.rocks/image?repo=teo2323/Platforma-Management-Feroviar" alt="Contributors"/>
 </a>
-
-<div align="center">
-<sub>Built with ☕ and 🚆 in Romania.</sub>
-</div>
