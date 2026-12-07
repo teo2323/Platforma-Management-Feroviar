@@ -1,211 +1,221 @@
-# SmartRail — Platformă Inteligentă de Management Feroviar
+<div align="center">
 
-SmartRail este o platformă modernă destinată monitorizării, simulării și analizei inteligente a traficului feroviar. Sistemul integrează algoritmi de simulare geografică în timp real, gestionare dinamică a incidentelor (calamități) și asistență decizională bazată pe modele de limbaj de mari dimensiuni (LLM).
+# 🚆 SmartRail
 
-Proiectul este gândit ca o structură modulară, oferind pasagerilor și dispecerilor informații precise despre starea rețelei feroviare, întârzieri istorice și recomandări personalizate generate prin corelarea datelor meteorologice cu istoricul curselor.
+### AI-powered railway management: live train tracking, disruption simulation and route advice from a multi-agent LLM
+
+<p>
+  <img src="https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 19"/>
+  <img src="https://img.shields.io/badge/Spring_Boot-4-6DB33F?style=for-the-badge&logo=springboot&logoColor=white" alt="Spring Boot"/>
+  <img src="https://img.shields.io/badge/Java-17-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 17"/>
+  <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL"/>
+  <img src="https://img.shields.io/badge/Gemini_2.5-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white" alt="Gemini"/>
+  <img src="https://img.shields.io/badge/Ollama-Llama_3.2-000000?style=for-the-badge&logo=ollama&logoColor=white" alt="Ollama"/>
+  <img src="https://img.shields.io/badge/Leaflet-199900?style=for-the-badge&logo=leaflet&logoColor=white" alt="Leaflet"/>
+  <img src="https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind"/>
+</p>
+
+<img src="docs/screenshots/ai-route-search.png" alt="SmartRail AI route search: an overall AI verdict plus a per-train delay analysis" width="85%"/>
+
+</div>
 
 ---
 
-## 1. Arhitectura Sistemului
+## ⚡ In short
 
-Aplicația este construită pe baza unei arhitecturi client-server clasice, consolidată cu un motor de procesare a limbajului natural (LLM) configurabil:
+**Problem:** passengers see a timetable, but not whether their train is *actually* likely to be late, or whether a storm is blocking the line ahead.
 
+**SmartRail** fixes that:
+
+- 🧠 **Two AI agents analyse every search.** One summarises each train's delay history. A second combines those summaries with the season and live incidents, then recommends the safest train.
+- 🗺️ **Live map of the whole network.** Trains move in real time on a map of Romania, and a train stops when a calamity hits its next station.
+- 🚃 **Train composition explorer.** A visual layout of every train, wagon by wagon, plus a chatbot that answers questions from the real fleet data.
+- 🛡️ **AI that keeps working.** If Gemini fails, requests switch to local Llama 3.2, and the reverse. If both are down, a safe default answer is returned.
+
+---
+
+## 📸 Screenshots
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3 align="center">🗺️ Live map and incidents</h3>
+      <img src="docs/screenshots/live-map.png" alt="Live map of Romania with moving trains; popup shows speed, last and next station, and delay"/>
+      <p>Every train in transit, refreshed every 10 seconds. Each popup shows <b>live speed</b>, the last and next station, and the <b>accumulated delay</b>.</p>
+    </td>
+    <td width="50%" valign="top">
+      <h3 align="center">🚃 Train composition</h3>
+      <img src="docs/screenshots/train-composition.png" alt="Visual train layout with locomotive and wagons; wagon detail card shows class, seats and facilities"/>
+      <p>A vagonWEB-style view of each train. Click a wagon to see its <b>class, seats and facilities</b> (AC, Wi-Fi, power outlets, bar).</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3 align="center">🧠 AI route analysis</h3>
+      <img src="docs/screenshots/ai-route-search.png" alt="Route search results with the overall AI verdict and a per-train analysis"/>
+      <p>Pick two stations. Every result gets an <b>AI delay analysis</b>, and a coordinating agent gives an <b>overall verdict</b> based on the current weather and incidents.</p>
+    </td>
+    <td width="50%" valign="top">
+      <h3 align="center">💬 Fleet chatbot</h3>
+      <img src="docs/screenshots/ai-chatbot.png" alt="AI chatbot answering a question about wagon facilities using live database data"/>
+      <p>Ask questions about the fleet in plain language. Answers come from <b>the live database</b>, injected into the prompt, so the bot cites real trains instead of guessing.</p>
+    </td>
+  </tr>
+</table>
+
+> The app's interface is in Romanian, built for Romanian rail passengers. The screenshots are real output from a local run, including the AI text.
+
+---
+
+## 🧠 How the AI works
+
+```mermaid
+flowchart LR
+    U([Passenger searches<br/>Bucharest → Brașov]) --> API[Spring Boot API]
+    API --> DB[(PostgreSQL<br/>trip history)]
+    DB --> A1["🔍 Route Analyst Agent<br/>(one call per train)<br/>min / avg / max delay + past incidents<br/>→ 30-word insight"]
+    A1 --> A2["🎯 Traffic Coordinator Agent<br/>all insights + season + active calamities<br/>→ 85-word verdict, safest train"]
+    CAL[Live calamities] --> A2
+    A2 --> R([Results + AI verdict])
+
+    subgraph LLM [LLM gateway with two-way fallback]
+      G[Gemini 2.5 Flash] <-.fallback.-> O[Ollama · Llama 3.2]
+    end
+    A1 -.-> LLM
+    A2 -.-> LLM
 ```
-┌────────────────────────────────────────────────────────────────────────┐
-│                              FRONTEND (React)                          │
-│   ┌───────────────────────────┬────────────────────────────────────┐   │
-│   │  Căutare Rute & Recomandări│ Hartă Interactivă (Leaflet)        │   │
-│   └─────────────┬─────────────┴─────────────────┬──────────────────┘   │
-└─────────────────┼───────────────────────────────┼──────────────────────┘
-                  │ API Requests                  │ API Requests
-                  ▼                               ▼
-┌────────────────────────────────────────────────────────────────────────┐
-│                        BACKEND (Spring Boot API)                       │
-│   ┌────────────────────────────────────────────────────────────────┐   │
-│   │ Controllers (Rute, Trenuri, Calamități, Hartă)                 │   │
-│   ├────────────────────────────────────────────────────────────────┤   │
-│   │ Services (GPS Simulation, Calamități, AiService)               │   │
-│   └──────────────────────┬──────────────────────┬──────────────────┘   │
-└──────────────────────────┼──────────────────────┼──────────────────────┘
-                           │ JDBC / JPA           │ HTTP Client
-                           ▼                      ▼
-┌──────────────────────────────┐        ┌────────────────────────────────┐
-│     DATABASE (PostgreSQL)    │        │       AI AGENTS (LLM)          │
-│                              │        │  - Google Gemini API           │
-│  Tabele: Trenuri, Vagoane,   │        │  - Ollama Local (Llama 3.2)    │
-│  Statii, Rute, Instante, GPS │        │  (Mecanism Fallback Inclus)    │
-└──────────────────────────────┘        └────────────────────────────────┘
+
+| Agent | Input | Output |
+| :--- | :--- | :--- |
+| **Route Analyst** | One train's past trips: min/avg/max delay and incidents on the route | A short statistical insight (≤ 30 words) attached to each result |
+| **Traffic Coordinator** | All Route Analyst insights, the current season and active calamities on the route | An overall recommendation (≤ 85 words), returned as `expertizaGenerala` |
+| **Fleet Chatbot** | The user's question plus every train and wagon from the database (static RAG) | An answer based only on real fleet data |
+
+**Fallback.** `AiService` uses whichever provider is set as primary (`ai.provider=gemini|ollama`). If that call fails, it retries on the other provider. If both fail, it returns a safe default message so the UI never breaks.
+
+---
+
+## 🛰️ Real-time simulation engine
+
+Nothing on the map is static. Two scheduled services keep the network moving:
+
+**🚄 GPS simulator** (`GpsSimulationService`, every 5 s)
+1. Loads every trip with state `IN_CURS` (in progress).
+2. Computes the train's *effective* time: the current time minus its delay. A train that is 20 minutes late is drawn where it should have been 20 minutes ago.
+3. Finds the previous and next stations and **linearly interpolates** the train's coordinates between them.
+4. Computes a realistic speed (55–120 km/h) from the segment's distance and scheduled duration.
+5. **If the next station has an active calamity, the train stops**: speed drops to 0 and its position freezes.
+6. Marks trips as `FINALIZAT` (finished) when they reach their destination. Outside timetable hours, a demo loop keeps trains on the map.
+
+**🌩️ Calamity generator** (`CalamitateService`, every 60 s)
+- Each station has a **20% chance** of an incident: ❄️ heavy snow · ⛈️ storm · 🌊 flood · ⛰️ landslide · ⛄ snow on the tracks · 🔥 extreme heat · 🌲 fallen trees.
+- At least one incident is always active, so a demo is never empty.
+- `POST /api/calamitati/reset` regenerates the incidents immediately.
+
+---
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart TB
+    subgraph FE [Frontend · React 19 + Vite + Tailwind]
+      H[Route search + AI] --- M[Live map · React-Leaflet] --- W[Composition + chatbot]
+    end
+    subgraph BE [Backend · Spring Boot · Java 17]
+      C[REST controllers] --> S[Services<br/>AiService · GpsSimulationService · CalamitateService]
+      S --> J[Spring Data JPA]
+    end
+    FE -- REST / JSON · polling every 10 s --> C
+    J --> PG[(PostgreSQL)]
+    S -- HTTP --> LLM[Gemini API / Ollama]
 ```
 
-### Componente și Tehnologii:
-1. **Frontend (Interfața Utilizator)**:
-   - Construit în **React** cu **Vite** ca instrument de build rapid.
-   - Design implementat cu **Tailwind CSS** (design minimalist, dark mode, accente moderne galbene/neutre, tranzinții fluide).
-   - Hartă interactivă construită cu **React-Leaflet** și **Leaflet.js** pentru randarea geografică a stațiilor, trenurilor active și calamităților.
-   - Set de iconițe vectoriale furnizat de **Lucide React**.
+<details>
+<summary><b>🗄️ Database schema</b></summary>
 
-2. **Backend (Logica de Business & API)**:
-   - Dezvoltat în **Java 17** folosind framework-ul **Spring Boot**.
-   - Gestiunea dependențelor și build-ul sunt realizate prin **Maven**.
-   - Integrare **Spring Data JPA** pentru comunicarea cu baza de date relațională.
-   - Schedulere active (`@EnableScheduling`) destinate actualizării periodice a simulării de mișcare și a evenimentelor meteo/infrastructură.
-
-3. **Baza de Date**:
-   - Sistem de gestiune **PostgreSQL** pentru stocarea persistenței datelor structurate.
-   - Schema este definită și menținută curată folosind validarea JPA la pornire (`ddl-auto=validate`).
-
-4. **Motorul AI (LLM)**:
-   - Serviciu dedicat (`AiService`) care acționează ca un gateway către LLM-uri.
-   - Comunică prin cereri HTTP POST standard (`java.net.http.HttpClient`) trimițând payload-uri JSON structurate.
-
----
-
-## 2. Fluxul de Lucru & Comunicarea între Componente
-
-Sistemul funcționează reactiv și asincron. O sesiune tipică de utilizare decurge astfel:
-
-1. **Căutarea Rutelor și Generarea Analizei**:
-   - Utilizatorul alege stația de *Plecare* și *Destinație* în interfață și apasă *Căutare*.
-   - Frontend-ul trimite un request GET către `/api/rute/cauta?plecare=X&destinatie=Y`.
-   - Backend-ul rulează o interogare complexă în baza de date pentru a identifica rutele programate valabile și extrage istoricul curselor trecute (`Instante_Calatorie` finalizate) cu întârzierile și alertele lor.
-   - Datele istorice sunt structurate sub formă de prompt-uri. Backend-ul apelează asincron serviciul AI pentru a primi o analiză pe fiecare rută, iar apoi un al doilea apel analizează contextul general (inclusiv sezonul curent și calamitățile active pe traseu) pentru a genera o recomandare finală.
-   - Frontend-ul primește răspunsul JSON complet și randează cardurile de rezultate împreună cu recomandările AI evidențiate.
-
-2. **Sincronizarea Hărții Live**:
-   - Pagina `HartaPage.jsx` montează un timer care apelează la fiecare 10 secunde endpoint-ul `/api/harta/live` și `/api/calamitati`.
-   - Backend-ul returnează lista de statusuri GPS active ale trenurilor aflate în tranzit și coordonatele calamităților active în acel moment în rețea.
-   - Harta se redesenează dinamic, mutând markerii de trenuri pe coordonatele noi calculate de simulator.
-
----
-
-## 3. Structura Bazei de Date (PostgreSQL)
-
-Baza de date este organizată în jurul conceptului de planificare feroviară și execuție live a curselor. Schema fizică cuprinde următoarele tabele:
-
-| Tabel | Rol / Descriere |
+| Table | Purpose |
 | :--- | :--- |
-| `Statii` | Nomenclatorul stațiilor feroviare (id, nume). |
-| `Trenuri` | Flota de garnituri (id unic precum "IR-1633", tipul de tren, capacitate totală). |
-| `Vagoane_Tren` | Compoziția fizică a trenurilor (clasa 1/2, număr locuri, facilități sub formă de vector text/array: `AC`, `Wi-Fi`, `Prize`, `Bar`). |
-| `Rute_Programate` | Rutele de bază din mersul trenurilor, legând o stație de plecare de una de destinație cu orele de plecare/sosire programate general. |
-| `Opriri_Traseu` | Trecerea intermediară a unei rute prin gări (ordine stație, ora sosirii și plecării din fiecare punct). |
-| `Instante_Calatorie` | Instanțele fizice ale unei rute rulate într-o zi specifică (are stări: `PROGRAMAT`, `IN_CURS`, `FINALIZAT`, plus minutele de întârziere acumulate). |
-| `Status_GPS_Live` | Locația curentă (latitudine, longitudine) raportată pentru instanțele aflate `IN_CURS` pe traseu. |
-| `Alerte_Live` | Incidentele apărute pe traseu pentru o anumită călătorie (stare activă sau rezolvată, tip incident - ex. `COPAC_CAZUT`). |
+| `Statii` | Stations (id, name). Station coordinates live in the GPS simulator |
+| `Trenuri` | Fleet: train ID (e.g. `IR-1633`), type, total capacity |
+| `Vagoane_Tren` | Wagons: class (1st/2nd), seats, facilities array (`AC`, `Wi-Fi`, `Prize`, `Bar`) |
+| `Rute_Programate` | Scheduled routes: departure and arrival stations and times |
+| `Opriri_Traseu` | Intermediate stops in order, with arrival and departure times |
+| `Instante_Calatorie` | A route run on a specific day: `PROGRAMAT` / `IN_CURS` / `FINALIZAT` (scheduled / in progress / finished) plus delay in minutes |
+| `Status_GPS_Live` | Current latitude and longitude of trains in transit |
+| `Alerte_Live` | Incidents tied to a trip (active or resolved, e.g. `COPAC_CAZUT`, fallen tree) |
+
+The schema is checked at startup (`ddl-auto=validate`).
+</details>
+
+<details>
+<summary><b>🔌 REST API</b></summary>
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/api/statii` | All stations |
+| `GET` | `/api/rute/cauta?plecare=X&destinatie=Y` | Routes from X to Y, each with an AI analysis, plus the overall AI verdict |
+| `GET` | `/api/harta/live` | Live GPS positions, speeds and delays of trains in transit |
+| `GET` | `/api/calamitati` | Active calamities with their coordinates |
+| `POST` | `/api/calamitati/reset` | Regenerate the calamities |
+| `GET` | `/api/trenuri` | The fleet |
+| `GET` | `/api/trenuri/{id}` | One train with its wagons |
+| `POST` | `/api/trenuri/chat` | Fleet chatbot: `{ "message": "..." }` |
+</details>
 
 ---
 
-## 4. Serviciul AI și Arhitectura Agenților
+## 🚀 Quick start
 
-Platforma folosește inteligența artificială nu doar ca pe un simplu generator de text, ci sub formă de **agenți specializați** care procesează informațiile din baza de date pentru a oferi asistență contextuală.
+**Prerequisites:** JDK 17+, Node.js 18+, PostgreSQL. Optional: a [Gemini API key](https://aistudio.google.com/apikey) and/or [Ollama](https://ollama.com) with `ollama pull llama3.2`.
 
-### 4.1. Provideri LLM și Mecanismul de Fallback (High Availability)
-Sistemul suportă două motoare de execuție, configurabile în `application.properties`:
-*   **Google Gemini API** (extern, modelul `gemini-2.5-flash`): accesat prin API key, oferă răspunsuri rapide și de înaltă calitate.
-*   **Ollama** (local, modelul `llama3.2`): instanță locală rulată de regulă pe portul `11434`.
+```bash
+# 1. Database: create a database named "smartrail", then load the schema and seed data
+psql -d smartrail -f database_scripts/init.sql
+psql -d smartrail -f database_scripts/mock_data_extins.sql   # optional: more data
 
-Pentru a garanta că funcționalitatea AI nu se blochează dacă rețeaua pică sau cheia API expiră, `AiService.java` implementează un **mecanism de fallback bidirecțional**:
-1. Dacă providerul principal este setat pe `gemini` și apelul eșuează, serviciul interceptează eroarea, pornește o cerere către instanța locală de `ollama` și returnează răspunsul acesteia.
-2. Dacă providerul principal este `ollama` și serviciul local nu răspunde (ex. serviciul Ollama este oprit), se încearcă imediat fallback-ul pe API-ul online `gemini`.
-3. În cazul extrem în care ambele sisteme sunt offline sau indisponibile, agentul oferă un răspuns de siguranță predefinit: *"Analiza de risc: Ruta stabila conform istoricului recent."*, menținând astfel experiența utilizatorului stabilă.
+# 2. Backend: runs on http://localhost:8080
+cd backend
+cp src/main/resources/application.propperties.example src/main/resources/application.properties
+#    → in application.properties, set the DB user and password,
+#      plus gemini.api.key and/or ai.provider=ollama
+./mvnw spring-boot:run
 
-### 4.2. Arhitectura Multi-Agent din Spatele Căutării
-Când un utilizator caută o rută feroviară, backend-ul declanșează un lanț de procesare format din doi agenți AI diferiți:
+# 3. Frontend: runs on http://localhost:5173
+cd ../frontend
+npm install
+npm run dev
+```
 
-*   **Agentul Analist de Rută (Individual)**:
-    *   **Scop**: Analizează istoricul exclusiv al unui singur tren pe ruta selectată.
-    *   **Context**: Primește valorile statistice calculate din călătoriile trecute (întârzierea minimă, medie și maximă) plus incidentele înregistrate istoric pe acea rută.
-    *   **Prompting**: Este instruit să se comporte ca un analist statistic și să returneze o singură propoziție scurtă (maximum 30 de cuvinte) care să sintetizeze tiparul observat (ex: *"Întârzierea pe această rută este de minim 2 min, medie 15 min și maxim 45 min; observăm că întârzierile mari apar de regulă la orele de vârf din cauza aglomerării gării Predeal."*).
-    *   **Rezultat**: Recomandarea este atașată direct obiectului de rută în JSON.
+<details>
+<summary><b>⚙️ AI configuration (<code>application.properties</code>)</b></summary>
 
-*   **Agentul Coordonator de Trafic (Super-Agent General)**:
-    *   **Scop**: Corelează imaginea de ansamblu și oferă un verdict final pentru călător.
-    *   **Context**: Primește toate rutele găsite ca fiind valide pentru destinație, analizele generate anterior de *Agentul Analist de Rută* pentru fiecare tren, anotimpul curent (corelat cu data curentă) și lista calamităților/alertelor active de pe traseu.
-    *   **Prompting**: Analizează dacă vreun tren trece prin zone afectate de intemperii sau dacă statisticile indică probleme sezoniere (ex. întârzieri mari specifice iernii). Rulează o evaluare comparativă și scrie un verdict clar în maximum 85 de cuvinte, recomandând direct cel mai sigur tren în circumstanțele curente.
-    *   **Rezultat**: Returnat ca proprietate separată în răspunsul API sub numele de `expertizaGenerala`.
-
-### 4.3. Agentul Chatbot de Flotă (Wagon Assistant)
-Pe pagina de compoziție a trenurilor (`WagonWeb.jsx`), utilizatorul poate discuta liber cu un chatbot.
-*   **Cum funcționează**: Când utilizatorul trimite o întrebare (ex: *"Care trenuri au vagoane de clasa 1 cu aer condiționat?"*), backend-ul primește întrebarea pe endpoint-ul `/api/trenuri/chat`.
-*   **Generare Context**: Serviciul extrage întreaga listă de trenuri active din baza de date, împreună cu detaliile complete ale vagoanelor asociate (clase, capacitate, facilități).
-*   **Prompting**: Datele extrase sunt formatate ca text și injectate în prompt împreună cu întrebarea utilizatorului. LLM-ul funcționează ca un agent de suport feroviar informat direct din baza de date (RAG static), răspunzând politicos și strict pe baza datelor reale furnizate, eliminând complet riscul de halucinație.
+```properties
+ai.provider=gemini                 # or: ollama (the other provider is the fallback)
+gemini.api.key=YOUR_KEY            # model: gemini-2.5-flash
+ollama.api.url=http://localhost:11434/api/generate
+ollama.model=llama3.2
+```
+</details>
 
 ---
 
-## 5. Simulări și Automatizări în Timp Real
+## 🧰 Tech stack
 
-Sistemul nu depinde de date statice; mișcarea trenurilor și generarea alertelor sunt complet simulate prin procese care rulează în fundal pe server:
-
-### 5.1. Simulatorul de Poziții GPS (`GpsSimulationService`)
-În backend, o metodă programată rulează automat la fiecare **5 secunde** (`@Scheduled(fixedDelay = 5000)`):
-
-1. **Identificarea Trenurilor în Mișcare**: Serviciul interoghează baza de date pentru a găsi toate instanțele de călătorie active (`stare = 'IN_CURS'`).
-2. **Calculul Timpului Logic**:
-   - Dacă ora curentă se încadrează în programul trenului (între plecare și sosire), sistemul folosește ora curentă din care scade minutele de întârziere înregistrate pentru acea cursă. Acest lucru simulează faptul că un tren întârziat se află fizic în punctul în care ar fi trebuit să fie cu *X* minute în urmă.
-   - Dacă ora curentă este în afara orelor programate (de exemplu, noaptea, când nu sunt curse active în baza de date), simulatorul rulează într-o buclă demonstrativă (looping time) pentru a asigura prezența markerilor pe hartă în scop de prezentare.
-3. **Interpolare Geografică**:
-   - Simulatorul identifică stația precedentă și stația următoare pe baza ordinii opririlor din traseu.
-   - Extrage coordonatele geografice predefinite ale celor două gări.
-   - Calculează progresul temporal (raportul dintre timpul scurs de la plecare și durata totală a segmentului).
-   - Estimează poziția geografică curentă prin interpolare liniară între coordonatele celor două stații.
-   - Calculează viteza trenului în km/h pe baza distanței dintre stații și a timpului alocat segmentului de drum (vitezele sunt simulate între 55 și 120 km/h).
-4. **Actualizare în Bază de Date**: Salvează noile coordonate în tabela `Status_GPS_Live`, care vor fi imediat preluate de frontend la următorul polling.
-
-### 5.2. Blocarea Trenurilor în Caz de Calamitate
-Sistemul integrează o interacțiune directă între alertele de pe traseu și mișcarea fizică a trenurilor:
-*   În timpul fiecărui ciclu de simulare GPS, `GpsSimulationService` verifică dacă stația următoare spre care se îndreaptă trenul (`urmatoareaStatie`) este afectată de o calamitate activă în sistem (ex. ninsori abundente, copac căzut pe linie).
-*   Dacă se detectează o astfel de calamitate, **viteza trenului este setată automat la 0 km/h**, iar coordonatele sale geografice sunt înghețate (trenul nu mai înaintează).
-*   Pe hartă, trenul va apărea ca staționând pe traseu, iar popup-ul său va raporta viteza 0 km/h și starea de întârziere în creștere, oferind utilizatorilor o simulare realistă a blocajelor din infrastructură.
-*   Când călătoria ajunge la destinația finală (în timp real sau simulat), starea instanței de călătorie este marcată automat ca `FINALIZAT` în baza de date și trenul este eliminat din monitorizarea live a hărții.
-
-### 5.3. Serviciul de Calamități (`CalamitateService`)
-Pentru a genera dinamism în sistem, serviciul `CalamitateService` simulează fenomene extreme la intervale regulate:
-*   La pornirea backend-ului (`@PostConstruct`), se generează un set inițial de calamități pe stații aleatorii.
-*   O metodă planificată rulează la fiecare **60 de secunde** (`@Scheduled(fixedDelay = 60000)`), curățând starea anterioară și generând noi incidente.
-*   Fiecare stație din baza de date are o probabilitate de **20%** de a fi lovită de o calamitate. Tipurile de calamități sunt alese aleatoriu dintr-o listă predefinită:
-    *   `NINSORI_ABUNDENTE` (❄️)
-    *   `FURTUNA` (⛈️)
-    *   `INUNDATIE` (🌊)
-    *   `ALUNECARI_DE_TEREN` (⛰️)
-    *   `ZAPADA_PE_LINIE` (⛄)
-    *   `TEMPERATURI_EXTREME` (🔥)
-    *   `COPACI_CAZUTI` (🌲)
-*   Dacă din calculul probabilistic nu rezultă nicio calamitate activă, sistemul alege manual o stație aleatorie și îi atribuie un incident, garantând că pe hartă va exista întotdeauna cel puțin o zonă de avertizare activă pentru demonstrație.
-*   Calamitățile pot fi, de asemenea, resetate/regenerate instantaneu printr-un apel manual POST către `/api/calamitati/reset`.
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend** | React 19, Vite, Tailwind CSS, React-Leaflet / Leaflet.js, React Router, Axios, Lucide icons |
+| **Backend** | Java 17, Spring Boot, Spring Data JPA, `@Scheduled` jobs, `java.net.http.HttpClient`, Maven |
+| **Data** | PostgreSQL |
+| **AI** | Google Gemini 2.5 Flash, Ollama (Llama 3.2), multi-agent prompting, static RAG |
 
 ---
 
-## 6. Cum se instalează și se rulează proiectul
+## 👥 Team
 
-### 6.1. Cerințe preliminare
-*   **Java Development Kit (JDK) 17** sau mai recent.
-*   **Node.js** (versiunea 18+) și **npm**.
-*   **PostgreSQL** rulând local.
-*   (Opțional) **Ollama** rulând local cu modelul `llama3.2` descărcat (`ollama run llama3.2`).
+<a href="https://github.com/teo2323/Platforma-Management-Feroviar/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=teo2323/Platforma-Management-Feroviar" alt="Contributors"/>
+</a>
 
-### 6.2. Configurare Bază de Date
-1. Creează o bază de date goală numită `smartrail` în PostgreSQL.
-2. Rulează scripturile din directorul `database_scripts` pentru a popula structura și datele inițiale:
-   - Mai întâi `init.sql` (creează tabelele și datele de test de bază).
-   - (Opțional) `mock_data_extins.sql` pentru seturi de date suplimentare.
-
-### 6.3. Pornire Backend
-1. Navighează în folderul `backend`.
-2. Configurează setările conexiunii la baza de date și cheia API Gemini în `src/main/resources/application.properties` (modifică URL-ul jdbc, user-ul, parola și `gemini.api.key`).
-3. Rulează aplicația Spring Boot:
-   ```bash
-   ./mvnw spring-boot:run
-   ```
-   Serverul va porni implicit pe portul `8080`.
-
-### 6.4. Pornire Frontend
-1. Navighează în folderul `frontend`.
-2. Instalează dependențele necesare:
-   ```bash
-   npm install
-   ```
-3. Pornește serverul de dezvoltare Vite:
-   ```bash
-   npm run dev
-   ```
-4. Deschide în browser adresa indicată (de regulă `http://localhost:5173`).
+<div align="center">
+<sub>Built with ☕ and 🚆 in Romania.</sub>
+</div>
